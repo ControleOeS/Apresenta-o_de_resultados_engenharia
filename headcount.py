@@ -78,6 +78,16 @@ def contar_headcount(df_snapshot: pd.DataFrame, coligadas: list[int]) -> int:
     return len(filtrado)
 
 
+def headcount_do_mes(ano: int, mes: int, coligadas: list[int]) -> tuple[int | None, date | None]:
+    """(headcount, data_do_snapshot) do mês — (None, None) se ainda não
+    existir snapshot de Headcount cobrindo esse mês."""
+    snapshots = listar_snapshots()
+    df_mes, data_snapshot = snapshot_do_mes(snapshots, ano, mes)
+    if df_mes is None:
+        return None, None
+    return contar_headcount(df_mes, coligadas), data_snapshot
+
+
 def ebitda_por_headcount(
     ebitda_mes: float | None, ano: int, mes: int, coligadas: list[int]
 ) -> tuple[float | None, int | None, date | None]:
@@ -86,11 +96,9 @@ def ebitda_por_headcount(
     se o EBITDA do mês for None/zero pessoas (nunca divide por zero)."""
     if ebitda_mes is None:
         return None, None, None
-    snapshots = listar_snapshots()
-    df_mes, data_snapshot = snapshot_do_mes(snapshots, ano, mes)
-    if df_mes is None:
+    headcount, data_snapshot = headcount_do_mes(ano, mes, coligadas)
+    if headcount is None:
         return None, None, None
-    headcount = contar_headcount(df_mes, coligadas)
     if headcount == 0:
         return None, headcount, data_snapshot
     return ebitda_mes / headcount, headcount, data_snapshot

@@ -176,6 +176,20 @@ def renderizar_indicador_ebitda_headcount(
     st.caption(f"Headcount: {headcount} pessoas (ATIVO + Férias + Admissão próx. mês), snapshot de {data_snapshot:%d/%m/%Y}")
 
 
+def renderizar_indicador_headcount(headcount: int | None, data_snapshot, mes: int, ano: int) -> None:
+    """Só o Headcount do mês (sem dividir por EBITDA) — usado pela O&S, que
+    não tem a seção "KPIs"/EBITDA (removida a pedido do usuário, ver
+    pagina_resultado_oes.py)."""
+    st.header("Headcount")
+    if headcount is None:
+        st.info(
+            "Ainda não há um relatório de Headcount cobrindo este mês — o indicador aparece assim que existir."
+        )
+        return
+    st.metric(f"Headcount — {MESES_PT[mes]}/{ano}", headcount)
+    st.caption(f"Situação ATIVO + Férias + Admissão próx. mês, snapshot de {data_snapshot:%d/%m/%Y}")
+
+
 def renderizar_dre_mes_e_acumulado(
     nome_segmento: str,
     ano: int,
