@@ -13,8 +13,9 @@ import streamlit as st
 from config import COLIGADAS_ASAP
 from dados import MESES_PT, calcular_dre, carregar_realizado_por_coligadas
 from estilo import PALETA_ASAP, render_banner
+from headcount import ebitda_por_headcount
 from previsto_asap import calcular_previsto_efetivo_asap, carregar_previsto_asap
-from resultado_comum import renderizar_dre_mes_e_acumulado, renderizar_kpis
+from resultado_comum import renderizar_dre_mes_e_acumulado, renderizar_indicador_ebitda_headcount, renderizar_kpis
 
 
 def render() -> None:
@@ -57,6 +58,12 @@ def render() -> None:
         st.warning(f"⚠️ A {revisao_sel} não tem base de Previsto para a ASAP — Orçado aparece como N/D.")
 
     renderizar_kpis(dre_mes_real, dre_mes_orc, dre_acum_real, dre_acum_orc, paleta=PALETA_ASAP)
+
+    ebitda_pessoa, headcount, data_snapshot = ebitda_por_headcount(
+        dre_mes_real["ebitda"], ano, mes_ref.month, COLIGADAS_ASAP
+    )
+    renderizar_indicador_ebitda_headcount(ebitda_pessoa, headcount, data_snapshot, mes_ref.month, ano)
+
     st.divider()
 
     meses_do_ano = [m for m in sorted(df_real["Mes"].dropna().unique()) if m.year == ano and m <= mes_ref]

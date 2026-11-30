@@ -37,6 +37,36 @@ def download(token: str, path: str) -> bytes:
     return resp.content
 
 
+def list_folder(token: str, path: str) -> list[dict]:
+    """Lista os arquivos de uma pasta — usado pelo Headcount (2026-11-30), que
+    acumula um arquivo por snapshot semanal com o nome já trazendo a data
+    (ver headcount.py), ao contrário de todo o resto deste app (um path fixo
+    só, sempre sobrescrito). Paginação via `has_more`/cursor só por
+    segurança — a pasta não deve chegar nem perto do limite de uma página."""
+    resp = requests.post(
+        "https://api.dropboxapi.com/2/files/list_folder",
+        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+        json={"path": path},
+        timeout=30,
+    )
+    if resp.status_code == 409:
+        return []  # pasta ainda não existe no Dropbox (nenhum snapshot subido ainda)
+    resp.raise_for_status()
+    data = resp.json()
+    entradas = list(data.get("entries", []))
+    while data.get("has_more"):
+        resp = requests.post(
+            "https://api.dropboxapi.com/2/files/list_folder/continue",
+            headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+            json={"cursor": data["cursor"]},
+            timeout=30,
+        )
+        resp.raise_for_status()
+        data = resp.json()
+        entradas.extend(data.get("entries", []))
+    return [e for e in entradas if e[".tag"] == "file"]
+
+
 def upload(token: str, path: str, content: bytes) -> None:
     args = {"path": path, "mode": "overwrite", "mute": True}
     resp = requests.post(

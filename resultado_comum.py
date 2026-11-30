@@ -159,6 +159,23 @@ def renderizar_kpis(
         c4.caption(legenda)
 
 
+def renderizar_indicador_ebitda_headcount(
+    ebitda_pessoa: float | None, headcount: int | None, data_snapshot, mes: int, ano: int,
+) -> None:
+    """EBITDA/Headcount do mês de referência — valores já calculados por
+    headcount.ebitda_por_headcount (essa função só renderiza, igual ao resto
+    deste arquivo). ebitda_pessoa None = ainda não existe snapshot de
+    Headcount cobrindo esse mês (app só começou a coletar em 2026-11-30)."""
+    st.header("EBITDA / Headcount")
+    if ebitda_pessoa is None:
+        st.info(
+            "Ainda não há um relatório de Headcount cobrindo este mês — o indicador aparece assim que existir."
+        )
+        return
+    st.metric(f"EBITDA / Headcount — {MESES_PT[mes]}/{ano}", f"{format_brl_md(ebitda_pessoa)} / pessoa")
+    st.caption(f"Headcount: {headcount} pessoas (ATIVO + Férias + Admissão próx. mês), snapshot de {data_snapshot:%d/%m/%Y}")
+
+
 def renderizar_dre_mes_e_acumulado(
     nome_segmento: str,
     ano: int,

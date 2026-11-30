@@ -138,3 +138,14 @@ DROPBOX_FORECAST = "/app_forecast_receita_margem.json"
 ARQUIVO_META_SUPERUS = PASTA_DADOS / "META ANO SUPERUS.xlsx"
 # Novo no Dropbox — sem sincronização agendada, upload manual quando mudar.
 DROPBOX_META_SUPERUS = "/META ANO SUPERUS.xlsx"
+
+# Headcount (quadro de pessoal, folha pessoa a pessoa) — pedido do usuário,
+# 2026-11-30, pro indicador "EBITDA / Headcount". Ao contrário de todo
+# resto deste app, não é um arquivo só: cada exportação semanal é um
+# arquivo novo com a data no nome ("0023_SALARIO_BASE_AAAA-MM-DD.xlsx"),
+# sincronizada pelo sync_headcount.py do DASH_DIRETORIA (agendado no Task
+# Scheduler, igual ao Refinado) — sobe a PASTA inteira pro Dropbox, sem
+# sobrescrever snapshots antigos (nome muda a cada exportação). O app lista
+# o conteúdo dela via Dropbox list_folder (ver headcount.py) em vez de
+# baixar um path fixo.
+DROPBOX_PASTA_HEADCOUNT = "/Headcount"

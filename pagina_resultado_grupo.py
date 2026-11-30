@@ -26,8 +26,9 @@ from dados import (
     carregar_realizado_por_coligadas,
 )
 from estilo import PALETA_GRUPO, render_banner
+from headcount import ebitda_por_headcount
 from previsto_asap import calcular_previsto_efetivo_asap, carregar_previsto_asap
-from resultado_comum import renderizar_dre_mes_e_acumulado, renderizar_kpis
+from resultado_comum import renderizar_dre_mes_e_acumulado, renderizar_indicador_ebitda_headcount, renderizar_kpis
 
 CAMPOS_SOMA = [
     "receita_bruta", "imposto", "receita_liquida", "custo", "margem_bruta",
@@ -147,6 +148,12 @@ def render() -> None:
         dre_mes_real, dre_mes_orc, dre_acum_real, dre_acum_orc, paleta=PALETA_GRUPO,
         detalhe_coligadas=detalhe_coligadas,
     )
+
+    ebitda_pessoa, headcount, data_snapshot = ebitda_por_headcount(
+        dre_mes_real["ebitda"], ano, mes_ref.month, COLIGADAS_GRUPO
+    )
+    renderizar_indicador_ebitda_headcount(ebitda_pessoa, headcount, data_snapshot, mes_ref.month, ano)
+
     st.divider()
 
     meses_do_ano = [m for m in sorted(df_real_grupo["Mes"].dropna().unique()) if m.year == ano and m <= mes_ref]

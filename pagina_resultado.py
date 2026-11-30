@@ -76,7 +76,9 @@ from analise_categoria import (
     todas_categorias_conhecidas,
 )
 from graficos_categoria import grafico_categoria_empilhado, mapa_cores_categorias
-from resultado_comum import renderizar_dre_mes_e_acumulado, renderizar_kpis
+from resultado_comum import renderizar_dre_mes_e_acumulado, renderizar_indicador_ebitda_headcount, renderizar_kpis
+from config import COLIGADAS_SUPERUS
+from headcount import ebitda_por_headcount
 
 
 def render() -> None:
@@ -297,6 +299,11 @@ def render() -> None:
     # KPIs
     # ------------------------------------------------------------------
     renderizar_kpis(dre_mes_real, dre_mes_orc, dre_acum_real, dre_acum_orc)
+
+    ebitda_pessoa, headcount, data_snapshot = ebitda_por_headcount(
+        dre_mes_real["ebitda"], ano, mes_ref.month, COLIGADAS_SUPERUS
+    )
+    renderizar_indicador_ebitda_headcount(ebitda_pessoa, headcount, data_snapshot, mes_ref.month, ano)
 
     st.divider()
 
