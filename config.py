@@ -47,8 +47,17 @@ DROPBOX_PREVISTO_REV01_OTI = "/ENG_BASE_PREV_REFINADO_OT_REV01.xlsx"
 # por instrução explícita do usuário, até a Despesa real de REV02/REV03
 # ser lançada.
 ARQUIVO_REFINADO_ENGENHARIAS = PASTA_DADOS / "REFINADO ENGENHARIAS 2026 - BI BRANCO OFICIAL.xlsx"
-# Já sincronizado semanalmente pelo DASH_DIRETORIA (sync_refinado.py de lá) —
-# reaproveitando o mesmo caminho no Dropbox.
+# Pedido do usuário, 2026-12-04: o arquivo original (~82MB, 12 abas) estava
+# sendo sincronizado semanalmente e contribuindo pro crash por memória do
+# app (cada rev nova acumulava no cache, ver commit do max_entries) — na
+# visão do usuário as Revisões não mudam mais, então não precisa de
+# atualização automática. Trocado por uma cópia só com a aba "Dados
+# Refinado" (a única lida por este app) e só as 10 colunas usadas
+# (Classificação/Revisão/CC/Complexo/Área/Gerência/Cenário/Análise de
+# emissão/Atributo/Valor) — ~37MB, menos da metade. Sincronização agora é
+# MANUAL (sync_refinado.py do DASH_DIRETORIA e a tarefa agendada
+# SyncRefinadoSemanal foram desativados) — se o usuário precisar atualizar
+# de verdade, repetir o processo de gerar a versão "slim" e subir de novo.
 DROPBOX_REFINADO_ENGENHARIAS = "/REFINADO ENGENHARIAS 2026 - BI BRANCO OFICIAL.xlsx"
 
 # Despesa própria da REV02 (adicionada pelo usuário em 2026-10-20) — cobre

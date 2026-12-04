@@ -425,10 +425,10 @@ LINHAS_CUSTO_REFINADO = [
 
 @st.cache_data(show_spinner="Baixando Refinado Engenharias do Dropbox (arquivo grande)...", max_entries=3)
 def _baixar_refinado_bytes(_token: str, cache_key: str) -> bytes:
-    # Cache à parte só do download (arquivo de ~74MB) — compartilhado entre
-    # carregar_refinado_detalhado e tabela_dimensao_centro_de_custo, que lêem
-    # abas diferentes do MESMO arquivo; sem isso, baixaria o arquivo inteiro
-    # duas vezes toda vez que a rev mudar.
+    # Cache à parte só do download — desde 2026-12-04 o arquivo no Dropbox já
+    # é uma cópia "slim" (só a aba "Dados Refinado", só as colunas usadas,
+    # ~37MB em vez de ~82MB — ver comentário em config.py), sincronizada
+    # manualmente (parou de ter sync agendado semanal).
     return download(_token, DROPBOX_REFINADO_ENGENHARIAS)
 
 
