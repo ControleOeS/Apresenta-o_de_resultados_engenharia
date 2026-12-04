@@ -678,18 +678,23 @@ def render() -> None:
             # pagina_forecast.py pra não criar acoplamento entre as duas
             # páginas por causa de uma tabela que já é, por si só, quase-
             # duplicada (ver comentário da tabela_forecast_html abaixo).
+            #
+            # Atualizada em 2026-12-04 (mesmo valor/motivo de
+            # pagina_forecast.py — ver comentário lá): Realizado Jan-Out/26
+            # (fechado) + novo Forecast de Nov/Dez passado pelo usuário;
+            # Despesa Administrativa/Financeira/Imposto de Renda mantidos.
             meta_total_ano_app = {
-                "receita_bruta": 252_412_454.0,
-                "imposto": -22_177_268.0,
-                "receita_liquida": 230_235_186.0,
-                "custo": -175_660_008.0,
-                "margem_bruta": 54_575_178.0,
+                "receita_bruta": 250_071_981.77153677,
+                "imposto": -21_118_659.484407615,
+                "receita_liquida": 228_953_322.28712916,
+                "custo": -174_953_566.2764,
+                "margem_bruta": 53_999_756.010729164,
                 "despesa_adm": -22_017_454.0,
-                "ebitda": 32_557_724.0,
+                "ebitda": 31_982_302.010729164,
                 "despesa_financeira": -9_051_005.0,
-                "lair": 23_506_719.0,
+                "lair": 22_931_297.010729164,
                 "imposto_renda": -7_650_665.0,
-                "lucro_liquido": 15_856_054.0,
+                "lucro_liquido": 15_280_632.010729164,
             }
 
             # Realizado 2025 — comparação direta com o Forecast 2026 (ano

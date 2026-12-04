@@ -400,25 +400,25 @@ def render() -> None:
     # automaticamente (regra antiga, 2026-11-18) — agora é um alvo fixo pro
     # ano inteiro, não recalculado a partir do Previsto/Refinado.
     #
-    # Receita Líquida, Lucro Bruto e EBITDA batem exatos com os valores que o
-    # usuário passou (print de uma DRE "Total 2026"). LAIR e Lucro Líquido
-    # NÃO batiam com o print (diferença de R$842 nos dois, mesmo valor —
-    # sinal de arredondamento no print) — usamos o resultado da conta
-    # (EBITDA + Despesa Financeira, depois + Imposto de Renda) em vez do
-    # número exibido no print, por instrução do usuário ("faça por conta de
-    # chegada não arredondada" + confirmação explícita de qual valor usar).
+    # Atualizada em 2026-12-04, pedido do usuário: Receita Bruta/Imposto/
+    # Custo/Margem Bruta recalculados como Realizado Jan-Out/26 (fechado,
+    # não muda) + o novo Forecast de Nov/Dez que o usuário passou (print de
+    # uma DRE "nov/26 | dez/26 | Total"). Despesa Administrativa/Financeira/
+    # Imposto de Renda mantidos iguais (o print não trouxe valor novo pra
+    # eles) — EBITDA/LAIR/Lucro Líquido são a cascata (conta de chegada,
+    # não arredondada) a partir da nova Margem Bruta + essas Despesas.
     meta_total_ano = {
-        "receita_bruta": 252_412_454.0,
-        "imposto": -22_177_268.0,
-        "receita_liquida": 230_235_186.0,
-        "custo": -175_660_008.0,
-        "margem_bruta": 54_575_178.0,
+        "receita_bruta": 250_071_981.77153677,
+        "imposto": -21_118_659.484407615,
+        "receita_liquida": 228_953_322.28712916,
+        "custo": -174_953_566.2764,
+        "margem_bruta": 53_999_756.010729164,
         "despesa_adm": -22_017_454.0,
-        "ebitda": 32_557_724.0,
+        "ebitda": 31_982_302.010729164,
         "despesa_financeira": -9_051_005.0,
-        "lair": 23_506_719.0,
+        "lair": 22_931_297.010729164,
         "imposto_renda": -7_650_665.0,
-        "lucro_liquido": 15_856_054.0,
+        "lucro_liquido": 15_280_632.010729164,
     }
 
     # Realizado do ano anterior — comparação direta com o Forecast do ano
