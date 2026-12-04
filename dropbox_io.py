@@ -93,7 +93,7 @@ def token_e_rev(path: str) -> tuple[str, str]:
         return token, ""
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, max_entries=3)
 def _baixar_json_cache(_token: str, cache_key: str, path: str, padrao):
     if not cache_key:
         # Arquivo ainda não existe no Dropbox (primeiro uso) — nada salvo.

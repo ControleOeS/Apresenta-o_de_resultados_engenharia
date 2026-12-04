@@ -46,7 +46,7 @@ def _categoria_rev00_oes(fato_contabil: str) -> str:
     return "despesa_adm"
 
 
-@st.cache_data(show_spinner="Lendo Previsto O&S REV00 do Dropbox...")
+@st.cache_data(show_spinner="Lendo Previsto O&S REV00 do Dropbox...", max_entries=3)
 def _ler_rev00(_token: str, path: str, cache_key: str) -> pd.DataFrame:
     content = download(_token, path)
     df = pd.read_excel(BytesIO(content), sheet_name="DRE_DIN", engine="calamine")
@@ -78,7 +78,7 @@ def carregar_previsto_oes_rev00(cenario: str) -> pd.DataFrame:
     return _ler_rev00(token, path, rev)
 
 
-@st.cache_data(show_spinner="Lendo Previsto O&S REV02 do Dropbox...")
+@st.cache_data(show_spinner="Lendo Previsto O&S REV02 do Dropbox...", max_entries=3)
 def _ler_rev02(_token: str, path: str, cache_key: str) -> pd.Series:
     content = download(_token, path)
     df = pd.read_excel(BytesIO(content), sheet_name="ConsolidadoPrevisto", engine="calamine", header=1)

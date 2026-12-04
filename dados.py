@@ -157,7 +157,7 @@ def calcular_dre_por_mes(df: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(linhas)
 
 
-@st.cache_data(show_spinner="Lendo Realizado do Dropbox...")
+@st.cache_data(show_spinner="Lendo Realizado do Dropbox...", max_entries=3)
 def _ler_realizado(_token: str, cache_key: str) -> pd.DataFrame:
     content = download(_token, DROPBOX_REALIZADO)
     df = pd.read_excel(BytesIO(content), sheet_name="Planilha1", engine="calamine")
@@ -218,7 +218,7 @@ def last_update() -> str:
     return dt_local.strftime("%d/%m/%Y %H:%M")
 
 
-@st.cache_data(show_spinner="Lendo Realizado 2025 do Dropbox...")
+@st.cache_data(show_spinner="Lendo Realizado 2025 do Dropbox...", max_entries=3)
 def _ler_realizado_2025_mensal(_token: str, cache_key: str) -> pd.DataFrame:
     """DRE mensal 2025 (Jan-Dez) pronta — RESULTADOS 2025.xlsx, aba "Superus
     Moderado" (Realizado é igual em todos os Cenários dessa planilha, não
@@ -343,7 +343,7 @@ def _ler_previsto_rev01(content: bytes) -> pd.DataFrame:
     return longo[["Codigo", "Coligada", "CC", "Centro de Custo", "Cenário", "Revisão", "Mes", "Valor"]]
 
 
-@st.cache_data(show_spinner="Lendo Previsto do Dropbox...")
+@st.cache_data(show_spinner="Lendo Previsto do Dropbox...", max_entries=3)
 def _ler_previsto(_token: str, cache_key: str) -> pd.DataFrame:
     partes = [
         _ler_previsto_rev00(download(_token, DROPBOX_PREVISTO_REV00_MOD), "BASE_MOD", "Moderado"),
@@ -423,7 +423,7 @@ LINHAS_CUSTO_REFINADO = [
 ]
 
 
-@st.cache_data(show_spinner="Baixando Refinado Engenharias do Dropbox (arquivo grande)...")
+@st.cache_data(show_spinner="Baixando Refinado Engenharias do Dropbox (arquivo grande)...", max_entries=3)
 def _baixar_refinado_bytes(_token: str, cache_key: str) -> bytes:
     # Cache à parte só do download (arquivo de ~74MB) — compartilhado entre
     # carregar_refinado_detalhado e tabela_dimensao_centro_de_custo, que lêem
@@ -432,7 +432,7 @@ def _baixar_refinado_bytes(_token: str, cache_key: str) -> bytes:
     return download(_token, DROPBOX_REFINADO_ENGENHARIAS)
 
 
-@st.cache_data(show_spinner="Lendo Refinado Engenharias (REV00-REV03)...")
+@st.cache_data(show_spinner="Lendo Refinado Engenharias (REV00-REV03)...", max_entries=3)
 def _ler_refinado_detalhado(_token: str, cache_key: str) -> pd.DataFrame:
     content = _baixar_refinado_bytes(_token, cache_key)
     df = pd.read_excel(
@@ -602,7 +602,7 @@ MAPA_NOME_DESPESA_REV02_REALIZADO: dict[str, str] = {
 _LINHAS_SUBTOTAL_DESPESA_REV02 = {"TOTAL - OPERAÇÃO", "TOTAL - OPERAÇÃO C COMERCIAL", "DESPESA TOTAL"}
 
 
-@st.cache_data(show_spinner="Lendo Despesa REV02 do Dropbox...")
+@st.cache_data(show_spinner="Lendo Despesa REV02 do Dropbox...", max_entries=3)
 def _ler_despesa_rev02_bruta(_token: str, cache_key: str) -> pd.DataFrame:
     content = download(_token, DROPBOX_DESPESA_REV02)
     return pd.read_excel(BytesIO(content), sheet_name="DESPESA", engine="calamine")
@@ -646,7 +646,7 @@ def despesa_por_cc_rev02_mensal() -> pd.DataFrame:
     return pd.DataFrame(linhas)
 
 
-@st.cache_data(show_spinner="Lendo Despesa REV02 do Dropbox...")
+@st.cache_data(show_spinner="Lendo Despesa REV02 do Dropbox...", max_entries=3)
 def _ler_despesa_por_categoria_rev02_mensal(_token: str, cache_key: str) -> pd.DataFrame:
     content = download(_token, DROPBOX_DESPESA_REV02)
     df = pd.read_excel(BytesIO(content), sheet_name="DESPESA", engine="calamine")
@@ -704,7 +704,7 @@ AREA_PARA_CATEGORIA_REV03 = {
 }
 
 
-@st.cache_data(show_spinner="Lendo ONEPAGE REV03 do Dropbox...")
+@st.cache_data(show_spinner="Lendo ONEPAGE REV03 do Dropbox...", max_entries=3)
 def _ler_onepage_rev03_detalhado(_token: str, cache_key: str) -> pd.DataFrame:
     content = download(_token, DROPBOX_ONEPAGE_REV03)
     df = pd.read_excel(BytesIO(content), sheet_name="Dados Refinado", engine="calamine")
@@ -773,7 +773,7 @@ def _serie_mensal_previsto(df_previsto: pd.DataFrame, revisao: str, cenario: str
 MESES_NOME_REV02 = {"JULHO": 7, "AGOSTO": 8, "SETEMBRO": 9, "OUTUBRO": 10, "NOVEMBRO": 11, "DEZEMBRO": 12}
 
 
-@st.cache_data(show_spinner="Lendo Despesa REV02 do Dropbox...")
+@st.cache_data(show_spinner="Lendo Despesa REV02 do Dropbox...", max_entries=3)
 def _ler_despesa_rev02_mensal(_token: str, cache_key: str) -> pd.Series:
     content = download(_token, DROPBOX_DESPESA_REV02)
     df = pd.read_excel(BytesIO(content), sheet_name="DESPESA", engine="calamine")
@@ -1141,7 +1141,7 @@ _LINHA_META_DEPRECIACAO = "(-) Depreciação/ Amortização"
 _LINHA_META_FINANCEIRA = "(+/-) Receitas/ Despesas Financeiras"
 
 
-@st.cache_data(show_spinner="Lendo Meta Ano Superus do Dropbox...")
+@st.cache_data(show_spinner="Lendo Meta Ano Superus do Dropbox...", max_entries=3)
 def _ler_meta_mensal(_token: str, cache_key: str, cenario: str) -> dict[int, dict]:
     content = download(_token, DROPBOX_META_SUPERUS)
     df = pd.read_excel(BytesIO(content), sheet_name=cenario, engine="calamine", header=None)

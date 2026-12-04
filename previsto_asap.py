@@ -159,7 +159,7 @@ def _ler_rev03(content: bytes, cenario: str) -> pd.DataFrame:
     return longo[["Codigo", "CC", "Centro de Custo", "Cenário", "Revisão", "Mes", "Valor"]]
 
 
-@st.cache_data(show_spinner="Lendo Previsto ASAP do Dropbox...")
+@st.cache_data(show_spinner="Lendo Previsto ASAP do Dropbox...", max_entries=3)
 def _ler_previsto_asap(_token: str, cache_key: str) -> pd.DataFrame:
     conteudo_rev03 = download(_token, DROPBOX_ASAP_REV03)
     partes = [

@@ -52,7 +52,7 @@ def listar_snapshots() -> list[dict]:
     return snapshots
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, max_entries=3)
 def _baixar_snapshot(_token: str, rev: str, path: str) -> pd.DataFrame:
     content = download(_token, path)
     df = pd.read_excel(BytesIO(content), sheet_name="Sheet", engine="calamine")

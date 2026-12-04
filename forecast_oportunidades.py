@@ -147,7 +147,7 @@ def _parse_forecast_oportunidades(content: bytes) -> pd.DataFrame:
     return pd.DataFrame(registros, columns=["receita_bruta", "imposto", "receita_liquida", "custo", "margem_bruta", "Mes"])
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, max_entries=3)
 def _baixar_e_parsear(_token: str, cache_key: str) -> pd.DataFrame:
     resp = requests.post(
         "https://content.dropboxapi.com/2/files/download",
