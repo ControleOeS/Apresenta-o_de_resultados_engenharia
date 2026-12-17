@@ -1,6 +1,10 @@
-"""Aba "Classificar Centro de Custo" da Superus — antes era
-pages/1_Classificar_Centros_de_Custo.py; virou aba dentro da página
-"Superus" em app.py (pedido do usuário, 2026-11-23)."""
+"""Aba "Classificar Centro de Custo" — compartilhada entre as páginas
+Superus e ASAP em app.py, cada uma chamando render() com seu próprio
+escopo de Coligadas (pedido do usuário, 2026-12-17: antes usava um
+universo único com Superus + ASAP + O&S juntos, misturando CCs de
+empresas diferentes). Antes era pages/1_Classificar_Centros_de_Custo.py;
+virou aba dentro da página "Superus" em app.py (pedido do usuário,
+2026-11-23)."""
 
 import pandas as pd
 import streamlit as st
@@ -13,14 +17,14 @@ from classificacoes import (
     remover_categoria,
     salvar_classificacoes,
 )
-from config import COLIGADAS_GRUPO, COLIGADAS_OES
+from config import COLIGADAS_ASAP, COLIGADAS_SUPERUS
 from dados import carregar_previsto, carregar_realizado_por_coligadas, carregar_refinado_detalhado, tabela_dimensao_centro_de_custo
 from previsto_asap import carregar_previsto_asap
 
 
-def render() -> None:
+def render(coligadas: list[int], nome_empresa: str) -> None:
 
-    st.title("Classificar Centros de Custo")
+    st.title(f"Classificar Centros de Custo — {nome_empresa}")
     st.caption(
         "Associe cada Centro de Custo a uma categoria — de Receita (BackLog Ativo, BackLog "
         "Novo, Funil de Vendas...) ou de Despesa/SGA (Operação, Comercial, Administração...). "
@@ -63,43 +67,53 @@ def render() -> None:
 
     st.divider()
 
-    # Universo ampliado pra Superus + ASAP + O&S (pedido do usuário,
-    # 2026-11-24, junto com a adição das novas seções) — é uma base de
-    # classificação só, compartilhada entre todos os segmentos (Centro de
-    # Custo não se repete entre Coligadas diferentes).
-    df_real = carregar_realizado_por_coligadas(COLIGADAS_GRUPO + COLIGADAS_OES)
-    df_previsto = carregar_previsto()
-    df_previsto_asap = carregar_previsto_asap()
-    df_refinado_detalhado = carregar_refinado_detalhado()
+    # Cada empresa só vê os próprios Centros de Custo — ASAP não aparece na
+    # classificação da Superus e vice-versa, O&S não aparece em nenhuma das
+    # duas (pedido do usuário, 2026-12-17: estava usando um universo único
+    # com Superus + ASAP + O&S juntos, misturando as classificações).
+    eh_superus = coligadas == COLIGADAS_SUPERUS
+    eh_asap = coligadas == COLIGADAS_ASAP
+
+    df_real = carregar_realizado_por_coligadas(coligadas)
     tabela_dimensao = tabela_dimensao_centro_de_custo()
 
     reais = df_real[["Cod. Centro de Custo", "Centro de Custo"]].dropna().copy()
     reais.columns = ["codigo", "nome"]
     reais["codigo"] = reais["codigo"].astype(str)
 
-    prevs = df_previsto[["CC", "Centro de Custo"]].dropna().copy()
-    prevs.columns = ["codigo", "nome"]
-    prevs["codigo"] = prevs["codigo"].astype(str)
+    partes = [reais]
 
-    prevs_asap = df_previsto_asap[["CC", "Centro de Custo"]].dropna().copy()
-    prevs_asap.columns = ["codigo", "nome"]
-    prevs_asap["codigo"] = prevs_asap["codigo"].astype(str)
+    if eh_superus:
+        df_previsto = carregar_previsto()
+        prevs = df_previsto[["CC", "Centro de Custo"]].dropna().copy()
+        prevs.columns = ["codigo", "nome"]
+        prevs["codigo"] = prevs["codigo"].astype(str)
+        partes.append(prevs)
 
-    # Orçado da REV02/REV03 (Refinado Engenharias) não tinha entrada aqui — só
-    # Realizado + Previsto "antigo" (REV00/REV01) — por isso códigos que só
-    # existem no Refinado (ex: FUNIL DE VENDAS, CATERING) nunca apareciam pra
-    # classificar, mesmo aparecendo como "Não classificado" nos gráficos da
-    # página principal (item 5, 2026-11-11). Nome vem da tabela dimensão;
-    # sem nome lá (caso dos pseudo-centros de propósito, ver dados.py), usa o
-    # próprio código.
-    mapa_nomes_dimensao = tabela_dimensao.set_index("Codigo")["Centro de Custo"].to_dict()
-    refinados = df_refinado_detalhado[["CC"]].dropna().drop_duplicates().copy()
-    refinados.columns = ["codigo"]
-    refinados["codigo"] = refinados["codigo"].astype(str)
-    refinados["nome"] = refinados["codigo"].map(mapa_nomes_dimensao).fillna(refinados["codigo"])
+        # Orçado da REV02/REV03 (Refinado Engenharias, só Superus) não tinha
+        # entrada aqui — só Realizado + Previsto "antigo" (REV00/REV01) — por
+        # isso códigos que só existem no Refinado (ex: FUNIL DE VENDAS,
+        # CATERING) nunca apareciam pra classificar, mesmo aparecendo como
+        # "Não classificado" nos gráficos da página principal (item 5,
+        # 2026-11-11). Nome vem da tabela dimensão; sem nome lá (caso dos
+        # pseudo-centros de propósito, ver dados.py), usa o próprio código.
+        df_refinado_detalhado = carregar_refinado_detalhado()
+        mapa_nomes_dimensao = tabela_dimensao.set_index("Codigo")["Centro de Custo"].to_dict()
+        refinados = df_refinado_detalhado[["CC"]].dropna().drop_duplicates().copy()
+        refinados.columns = ["codigo"]
+        refinados["codigo"] = refinados["codigo"].astype(str)
+        refinados["nome"] = refinados["codigo"].map(mapa_nomes_dimensao).fillna(refinados["codigo"])
+        partes.append(refinados)
+
+    if eh_asap:
+        df_previsto_asap = carregar_previsto_asap()
+        prevs_asap = df_previsto_asap[["CC", "Centro de Custo"]].dropna().copy()
+        prevs_asap.columns = ["codigo", "nome"]
+        prevs_asap["codigo"] = prevs_asap["codigo"].astype(str)
+        partes.append(prevs_asap)
 
     todos = (
-        pd.concat([reais, prevs, prevs_asap, refinados], ignore_index=True)
+        pd.concat(partes, ignore_index=True)
         .drop_duplicates(subset="codigo")
         .sort_values("nome")
         .reset_index(drop=True)
@@ -108,7 +122,7 @@ def render() -> None:
     # dá pra editar o que é fixo (ver classificacoes.CLASSIFICACOES_FIXAS).
     todos = todos[~todos["codigo"].isin(CLASSIFICACOES_FIXAS.keys())]
 
-    busca = st.text_input("🔎 Buscar Centro de Custo (nome ou código)", "")
+    busca = st.text_input("🔎 Buscar Centro de Custo (nome ou código)", "", key=f"busca_cc_{nome_empresa}")
     if busca:
         filtro = (
             todos["nome"].str.contains(busca, case=False, na=False)
@@ -143,10 +157,10 @@ def render() -> None:
                     "Categoria", options=opcoes_categoria, required=False
                 ),
             },
-            key="editor_classificacao_cc",
+            key=f"editor_classificacao_cc_{nome_empresa}",
         )
 
-        if st.button("💾 Salvar classificações", type="primary"):
+        if st.button("💾 Salvar classificações", type="primary", key=f"salvar_classificacao_cc_{nome_empresa}"):
             alterados = 0
             for _, linha in editado.iterrows():
                 codigo, nome, categoria = linha["Código"], linha["Centro de Custo"], linha["Categoria"]

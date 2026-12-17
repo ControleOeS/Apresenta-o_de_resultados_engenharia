@@ -703,6 +703,20 @@ AREA_PARA_CATEGORIA_REV03 = {
     "ADMINISTRATIVO": CATEGORIA_DESPESA_ADMINISTRATIVO,
 }
 
+# Receita Bruta/Imposto/Custo da REV03 (ver _receita_custo_onepage_rev03) —
+# passaram a vir do ONEPAGE_REV03.xlsx em 2026-12-17: o Refinado Engenharias
+# estava desatualizado pra REV03 na linha RECEITA VENDAS (R$4,1MM contra
+# R$13,1MM no ONEPAGE_REV03 em Nov/26 Otimista — confirmado pelo usuário
+# batendo a "Margem Global" do ONEPAGE_REV03 contra o Orçado do app, que
+# mostrava bem abaixo). "CUSTO TOTAL" (com espaço sobrando no arquivo de
+# origem, por isso o strip() abaixo) já é o total pronto — bate exatamente
+# com a "Margem Global (R$)" do próprio arquivo, diferente de somar as
+# linhas granulares (CUSTO COM INSUMOS/MAO DE OBRA/CPC/VENDAS), que não
+# reconciliam entre si (CUSTOS CPC parece ser um ajuste, não um custo à parte).
+ANALISE_RECEITA_BRUTA_REV03 = ["RECEITA TOTAL BRUTA", "RECEITA VENDAS"]
+ANALISE_IMPOSTO_REV03 = ["TOTAL DE IMPOSTOS", "IMPOSTO VENDAS"]
+ANALISE_CUSTO_REV03 = "CUSTO TOTAL"
+
 
 @st.cache_data(show_spinner="Lendo ONEPAGE REV03 do Dropbox...", max_entries=3)
 def _ler_onepage_rev03_detalhado(_token: str, cache_key: str) -> pd.DataFrame:
@@ -710,7 +724,12 @@ def _ler_onepage_rev03_detalhado(_token: str, cache_key: str) -> pd.DataFrame:
     df = pd.read_excel(BytesIO(content), sheet_name="Dados Refinado", engine="calamine")
     df.columns = [str(c).strip() for c in df.columns]
     df = df.rename(columns={"Análise de emissão": "Analise", "Atributo": "Mes", "Área": "Area"})
-    df = df[(df["Revisão"] == "REV03") & (df["Analise"].isin([ANALISE_DESPESA_ADM_REV03, ANALISE_DESPESA_FINANCEIRA_REV03]))]
+    df["Analise"] = df["Analise"].astype(str).str.strip()
+    analises_usadas = (
+        [ANALISE_DESPESA_ADM_REV03, ANALISE_DESPESA_FINANCEIRA_REV03, ANALISE_CUSTO_REV03]
+        + ANALISE_RECEITA_BRUTA_REV03 + ANALISE_IMPOSTO_REV03
+    )
+    df = df[(df["Revisão"] == "REV03") & (df["Analise"].isin(analises_usadas))]
     df["Mes"] = pd.to_datetime(df["Mes"]).values.astype("datetime64[M]")
     if "CC" in df.columns:
         df["CC"] = df["CC"].map(normalizar_codigo_cc)
@@ -718,9 +737,10 @@ def _ler_onepage_rev03_detalhado(_token: str, cache_key: str) -> pd.DataFrame:
 
 
 def carregar_onepage_rev03_detalhado() -> pd.DataFrame:
-    """Uma linha por Centro de Custo/Análise/Mês/Cenário — só a Despesa
-    (Administrativa + Financeira) da REV03; Receita/Custo/Imposto dessa
-    Revisão continuam vindo do Refinado Engenharias, sem mudança."""
+    """Uma linha por Centro de Custo/Análise/Mês/Cenário — Despesa
+    (Administrativa + Financeira) e Receita Bruta/Imposto/Custo da REV03
+    (ver ANALISE_RECEITA_BRUTA_REV03/ANALISE_IMPOSTO_REV03/ANALISE_CUSTO_REV03
+    acima e _receita_custo_onepage_rev03)."""
     token, rev = token_e_rev(DROPBOX_ONEPAGE_REV03)
     return _ler_onepage_rev03_detalhado(token, rev)
 
@@ -752,6 +772,32 @@ def despesa_financeira_rev03_mensal() -> pd.Series:
     sub = df[(df["Analise"] == ANALISE_DESPESA_FINANCEIRA_REV03) & (df["Cenário"] == CENARIO_PADRAO_REV03)].copy()
     sub["Valor"] = -sub["Valor"].abs()
     return sub.groupby("Mes")["Valor"].sum()
+
+
+def _receita_custo_onepage_rev03(df_onepage: pd.DataFrame, cenario: str, mes_ini, mes_fim) -> dict | None:
+    """Receita Bruta/Imposto/Receita Líquida/Custo/Margem Bruta da REV03 a
+    partir do ONEPAGE_REV03.xlsx — substitui calcular_previsto_refinado
+    (Refinado Engenharias) pra essa Revisão (ver comentário em
+    ANALISE_RECEITA_BRUTA_REV03 acima). Receita/Impostos vêm em positivo
+    no arquivo de origem; Custo também (precisa negativar os 3, igual à
+    Despesa)."""
+    sub = df_onepage[
+        (df_onepage["Cenário"] == cenario) & (df_onepage["Mes"] >= mes_ini) & (df_onepage["Mes"] <= mes_fim)
+    ]
+    if sub.empty:
+        return None
+    receita_bruta = sub[sub["Analise"].isin(ANALISE_RECEITA_BRUTA_REV03)]["Valor"].sum()
+    imposto = -sub[sub["Analise"].isin(ANALISE_IMPOSTO_REV03)]["Valor"].sum()
+    custo = -sub[sub["Analise"] == ANALISE_CUSTO_REV03]["Valor"].sum()
+    receita_liquida = receita_bruta + imposto
+    margem_bruta = receita_liquida + custo
+    return {
+        "receita_bruta": receita_bruta,
+        "imposto": imposto,
+        "receita_liquida": receita_liquida,
+        "custo": custo,
+        "margem_bruta": margem_bruta,
+    }
 
 
 def _serie_mensal_previsto(df_previsto: pd.DataFrame, revisao: str, cenario: str, codigo: int) -> pd.Series:
@@ -907,11 +953,18 @@ def _receita_custo_mensal_com_mes_corte(
     batiam com o Realizado mesmo em meses que a Revisão não previa de
     verdade ainda — vinham sempre do plano original gravado no Refinado
     Engenharias, nunca espelhados — inflando a divergência até o Lucro
-    Líquido mesmo dentro da janela "sem Δ" documentada pro usuário)."""
+    Líquido mesmo dentro da janela "sem Δ" documentada pro usuário).
+
+    Dentro da janela de previsão: REV03 usa o ONEPAGE_REV03.xlsx (ver
+    _receita_custo_onepage_rev03 — 2026-12-17, Refinado Engenharias estava
+    desatualizado pra REV03 na linha RECEITA VENDAS); REV02 (sem fonte
+    equivalente ainda) continua no Refinado Engenharias via
+    calcular_previsto_refinado."""
     mes_corte = mes_corte_revisao(revisao, pd.Timestamp(mes_fim).year)
     campos = ["receita_bruta", "imposto", "receita_liquida", "custo", "margem_bruta"]
     total = dict.fromkeys(campos, 0.0)
     algum_mes_com_dado = False
+    df_onepage = carregar_onepage_rev03_detalhado() if revisao == "REV03" else None
     for mes in pd.date_range(mes_ini, mes_fim, freq="MS"):
         if mes < mes_corte:
             dre_mes = calcular_dre(df_real[df_real["Mes"] == mes])
@@ -919,7 +972,10 @@ def _receita_custo_mensal_com_mes_corte(
                 total[campo] += dre_mes[campo]
             algum_mes_com_dado = True
         else:
-            base_mes = calcular_previsto_refinado(df_refinado, revisao, cenario, mes, mes)
+            if revisao == "REV03":
+                base_mes = _receita_custo_onepage_rev03(df_onepage, cenario, mes, mes)
+            else:
+                base_mes = calcular_previsto_refinado(df_refinado, revisao, cenario, mes, mes)
             if base_mes is None:
                 continue
             for campo in campos:

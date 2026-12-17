@@ -8,6 +8,7 @@ só a aba "Resultado", por decisão explícita do usuário."""
 import streamlit as st
 
 from auth import mostrar_banner_ambiente, require_password
+from config import COLIGADAS_ASAP, COLIGADAS_SUPERUS
 
 import pagina_classificar_cc
 import pagina_forecast
@@ -29,7 +30,7 @@ def pagina_superus() -> None:
     with tab_resultado:
         pagina_resultado.render()
     with tab_classificar_cc:
-        pagina_classificar_cc.render()
+        pagina_classificar_cc.render(COLIGADAS_SUPERUS, "Superus")
     with tab_forecast:
         pagina_forecast.render()
 
@@ -41,7 +42,7 @@ def pagina_asap() -> None:
     with tab_resultado:
         pagina_resultado_asap.render()
     with tab_classificar_cc:
-        pagina_classificar_cc.render()
+        pagina_classificar_cc.render(COLIGADAS_ASAP, "ASAP")
     with tab_forecast:
         pagina_forecast_asap.render()
 
