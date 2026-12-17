@@ -35,7 +35,7 @@ em config.py."""
 import pandas as pd
 
 from config import DROPBOX_FORECAST
-from dados import calcular_dre, calcular_previsto_com_fallback_despesa, revisao_vigente_no_mes
+from dados import TAXA_IRPJ_CSLL, calcular_dre, calcular_previsto_com_fallback_despesa, revisao_vigente_no_mes
 from dropbox_io import baixar_json, salvar_json
 from forecast_oportunidades import carregar_forecast_oportunidades
 
@@ -329,11 +329,19 @@ def fechar_dre_ano(
     df_real_despesa: pd.DataFrame | None = None,
 ) -> dict[pd.Timestamp, dict]:
     """DRE completa do ano: Realizado (meses_realizado, direto do Realizado
-    fechado) + Forecast (meses_fc, Despesa sempre da Revisão em vigor) —
-    mesmo cálculo usado na página Forecast, só que reutilizável (ex: pra
-    mostrar na página principal também). `nomes_linha` (chave_linha -> nome
-    do Complexo) decide o Imposto de cada linha (ver imposto_pct_linha —
-    Indenização não paga).
+    fechado) + Forecast (meses_fc, Despesa Administrativa/Financeira sempre
+    da Revisão em vigor) — mesmo cálculo usado na página Forecast, só que
+    reutilizável (ex: pra mostrar na página principal também). `nomes_linha`
+    (chave_linha -> nome do Complexo) decide o Imposto de cada linha (ver
+    imposto_pct_linha — Indenização não paga).
+
+    Imposto de Renda dos meses de Forecast: 34% (TAXA_IRPJ_CSLL) do LAIR
+    desta própria DRE (Realizado+Forecast), não do LAIR interno da Revisão
+    que despesa_dre_mes também calcula — são números diferentes, porque a
+    Receita/Margem Bruta do mês de Forecast aqui vem de `fonte_forecast`,
+    não da Revisão (bug relatado pelo usuário, 2026-12-17). Só incide
+    quando o LAIR acumulado do ano até o mês anterior já é positivo, e
+    nunca vira crédito — mesma trava de _imposto_renda_calculado.
 
     `fonte_forecast` escolhe de onde vem a Receita Bruta/Margem Bruta dos
     meses de Forecast: FONTE_FORECAST_PADRAO ("Forecast") soma
@@ -360,6 +368,7 @@ def fechar_dre_ano(
     dre_por_mes = {}
     for mes in meses_realizado:
         dre_por_mes[mes] = calcular_dre(df_real[df_real["Mes"] == mes])
+    acumulado_lair = sum(dre_por_mes[mes]["lair"] for mes in meses_realizado)
 
     campos_receita_margem = ["receita_bruta", "imposto", "receita_liquida", "custo", "margem_bruta"]
     oportunidades_por_mes = None
@@ -390,8 +399,23 @@ def fechar_dre_ano(
         dre_mes["ebitda"] = dre_mes["margem_bruta"] + despesa["despesa_adm"]
         dre_mes["despesa_financeira"] = despesa["despesa_financeira"]
         dre_mes["lair"] = dre_mes["ebitda"] + despesa["despesa_financeira"]
-        dre_mes["imposto_renda"] = despesa["imposto_renda"]
-        dre_mes["lucro_liquido"] = dre_mes["lair"] + despesa["imposto_renda"]
+        # Imposto de Renda = 34% do LAIR DESTE mês (o de cima, já com a
+        # Receita/Margem Bruta do Forecast/Oportunidades — não o LAIR interno
+        # da cascata da Revisão usado em despesa_dre_mes, que é outro número:
+        # aquela cascata espelha o Realizado e aplica o Orçado da Revisão,
+        # sem nenhuma ligação com a Receita preenchida aqui). Só incide
+        # quando o LAIR acumulado do ano até o mês ANTERIOR (Realizado +
+        # Forecast já fechados neste loop) já é positivo, e nunca vira
+        # crédito (mês isolado com LAIR negativo fecha com IR=0) — mesma
+        # regra confirmada pelo usuário em 2026-11-16 pro Orçado
+        # (_imposto_renda_calculado em dados.py), só que aplicada ao LAIR
+        # de verdade desta tabela em vez do LAIR da Revisão (bug encontrado
+        # pelo usuário, 2026-12-17: Dezembro mostrava only R$814 mil de IR,
+        # 34% do LAIR da Revisão (R$2,4MM) em vez de 34% dos R$14,3MM de
+        # LAIR que a própria tabela já mostrava pra Dezembro).
+        dre_mes["imposto_renda"] = min(-TAXA_IRPJ_CSLL * dre_mes["lair"], 0.0) if acumulado_lair > 0 else 0.0
+        dre_mes["lucro_liquido"] = dre_mes["lair"] + dre_mes["imposto_renda"]
+        acumulado_lair += dre_mes["lair"]
         dre_por_mes[mes] = dre_mes
 
     return dre_por_mes
