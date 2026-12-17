@@ -43,7 +43,6 @@ from formatting import format_brl_compacto, format_brl_md, format_pct, format_pc
 from exportar_pdf import gerar_pdf, localizar_navegador, porta_do_servidor_atual
 from forecast import (
     FONTE_FORECAST_META_LAIR,
-    FONTE_FORECAST_OPORTUNIDADES,
     FONTE_FORECAST_PADRAO,
     FONTES_FORECAST,
     META_LAIR_EBITDA_ANO,
@@ -373,9 +372,7 @@ def render() -> None:
     # página (Curva S com base "Forecast" logo abaixo + tabela "DRE — Forecast"
     # mais adiante) — mesmo seletor/rótulos já existentes no DASH_DIRETORIA.
     # "Forecast" = preenchimento manual salvo na página "Forecast" (padrão,
-    # comportamento de sempre); "Forecast de Oportunidades" = cenário
-    # alternativo e estático, sincronizado à parte (forecast_oportunidades.py)
-    # — pedido do usuário, 2026-11-18.
+    # comportamento de sempre).
     # ------------------------------------------------------------------
     if meses_forecast(df_real, ano):
         fonte_forecast = st.radio(
@@ -384,15 +381,7 @@ def render() -> None:
             key="app_fonte_forecast",
             horizontal=True,
         )
-        if fonte_forecast == FONTE_FORECAST_OPORTUNIDADES:
-            st.caption(
-                "Forecast de Oportunidades = cenário alternativo e **estático** (aba \"Forecast super "
-                "otimista\" de um Excel à parte, sincronizado pelo DASH_DIRETORIA) — só muda se alguém "
-                "editar aquele arquivo e rodar o sync de novo; não dá pra editar por aqui. Despesa "
-                "Administrativa/Financeira continuam vindo da Revisão \"em vigor\", igual ao Forecast "
-                "normal."
-            )
-        elif fonte_forecast == FONTE_FORECAST_META_LAIR:
+        if fonte_forecast == FONTE_FORECAST_META_LAIR:
             st.caption(
                 f"Forecast Meta LAIR = **conta de chegada**: o Lucro Bruto e a Despesa Administrativa "
                 f"de Dezembro (único mês recalculado) são plugados pra fazer o ano fechar exatamente em "
@@ -647,11 +636,10 @@ def render() -> None:
 
         # Pendência de preenchimento do Forecast manual só bloqueia a DRE
         # quando a fonte escolhida depende dele (Forecast normal) — com
-        # "Forecast de Oportunidades" ou "Forecast Meta LAIR" selecionado, a
-        # Receita/Margem Bruta de Dezembro não depende dele (vem do cenário
-        # estático, ou é recalculada pela conta de chegada), então a
-        # pendência não impede nada.
-        if fonte_forecast not in (FONTE_FORECAST_OPORTUNIDADES, FONTE_FORECAST_META_LAIR) and erros_forecast_app:
+        # "Forecast Meta LAIR" selecionado, a Receita/Margem Bruta de
+        # Dezembro não depende dele (é recalculada pela conta de chegada),
+        # então a pendência não impede nada.
+        if fonte_forecast != FONTE_FORECAST_META_LAIR and erros_forecast_app:
             st.warning(
                 "⚠️ O Forecast salvo ainda tem pendência de preenchimento — corrija na página **Forecast** "
                 "pra essa DRE aparecer aqui:\n\n" + "\n".join(f"- {e}" for e in erros_forecast_app)
@@ -779,7 +767,6 @@ def render() -> None:
                 unsafe_allow_html=True,
             )
             _fonte_forecast_legenda = {
-                FONTE_FORECAST_OPORTUNIDADES: "Forecast de Oportunidades (cenário estático à parte)",
                 FONTE_FORECAST_META_LAIR: (
                     f"Forecast Meta LAIR (conta de chegada: Lucro Bruto/Despesa Administrativa de "
                     f"Dezembro recalculados pra fechar o ano em {format_brl_md(META_LAIR_LUCRO_BRUTO_ANO)} "

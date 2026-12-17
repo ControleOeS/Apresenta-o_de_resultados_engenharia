@@ -24,7 +24,6 @@ from formatting import format_brl_md, format_pct_av, format_pp
 from forecast import (
     CLASSIFICACAO_FUNIL_VENDAS,
     FONTE_FORECAST_META_LAIR,
-    FONTE_FORECAST_OPORTUNIDADES,
     FONTE_FORECAST_PADRAO,
     FONTES_FORECAST,
     LINHAS_RECEITA_SEED,
@@ -304,10 +303,7 @@ def render() -> None:
     # ------------------------------------------------------------------
     # Fonte da Receita Bruta/Margem Bruta pra DRE abaixo — mesmo seletor/
     # rótulos já existentes no DASH_DIRETORIA. "Forecast" = a Receita Bruta
-    # Mensal/Lucro Bruto editados acima (padrão, comportamento de sempre);
-    # "Forecast de Oportunidades" = cenário alternativo e estático,
-    # sincronizado à parte (forecast_oportunidades.py) — pedido do usuário,
-    # 2026-11-18.
+    # Mensal/Lucro Bruto editados acima (padrão, comportamento de sempre).
     # ------------------------------------------------------------------
     fonte_forecast = st.radio(
         "Fonte da Receita Bruta/Margem Bruta do Forecast",
@@ -315,16 +311,7 @@ def render() -> None:
         key="pg_fonte_forecast",
         horizontal=True,
     )
-    if fonte_forecast == FONTE_FORECAST_OPORTUNIDADES:
-        st.caption(
-            "Forecast de Oportunidades = cenário alternativo e **estático** (aba \"Forecast super "
-            "otimista\" de um Excel à parte, sincronizado pelo DASH_DIRETORIA) — só muda se alguém "
-            "editar aquele arquivo e rodar o sync de novo; não dá pra editar por aqui. A Receita Bruta "
-            "Mensal/Lucro Bruto editados acima continuam salvos normalmente, só não entram na DRE "
-            "abaixo enquanto essa opção estiver selecionada. Despesa Administrativa/Financeira "
-            "continuam vindo da Revisão \"em vigor\", igual ao Forecast normal."
-        )
-    elif fonte_forecast == FONTE_FORECAST_META_LAIR:
+    if fonte_forecast == FONTE_FORECAST_META_LAIR:
         st.caption(
             f"Forecast Meta LAIR = **conta de chegada**: o Lucro Bruto e a Despesa Administrativa de "
             f"Dezembro (único mês recalculado) são plugados pra fazer o ANO (Realizado + Forecast) "
@@ -337,8 +324,7 @@ def render() -> None:
 
     # ------------------------------------------------------------------
     # Validação — nenhuma DRE aparece enquanto houver erro (só quando a fonte
-    # escolhida é o Forecast manual — "Forecast de Oportunidades" não depende
-    # do Lucro Bruto editado acima).
+    # escolhida é o Forecast manual).
     # ------------------------------------------------------------------
     nomes_linha = {}
     receita_por_linha_mes = {}
@@ -373,9 +359,8 @@ def render() -> None:
 
     # "Forecast Meta LAIR" não depende do Lucro Bruto preenchido acima pra
     # fechar a DRE (Dezembro é recalculado pela conta de chegada — ver
-    # fechar_dre_ano) — mesma lógica que já isentava "Forecast de
-    # Oportunidades".
-    if erros and fonte_forecast not in (FONTE_FORECAST_OPORTUNIDADES, FONTE_FORECAST_META_LAIR):
+    # fechar_dre_ano).
+    if erros and fonte_forecast != FONTE_FORECAST_META_LAIR:
         st.error("⚠️ A DRE só aparece depois que o Lucro Bruto estiver certo:\n\n" + "\n".join(f"- {e}" for e in erros))
         return
 
@@ -514,7 +499,6 @@ def render() -> None:
     )
 
     _fonte_forecast_legenda = {
-        FONTE_FORECAST_OPORTUNIDADES: "Forecast de Oportunidades (cenário estático à parte)",
         FONTE_FORECAST_META_LAIR: (
             f"Forecast Meta LAIR (conta de chegada: Lucro Bruto/Despesa Administrativa de Dezembro "
             f"recalculados pra fechar o ano em {format_brl_md(META_LAIR_LUCRO_BRUTO_ANO)} de Lucro "

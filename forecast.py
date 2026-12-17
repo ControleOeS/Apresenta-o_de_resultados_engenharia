@@ -37,7 +37,6 @@ import pandas as pd
 from config import DROPBOX_FORECAST
 from dados import TAXA_IRPJ_CSLL, calcular_dre, calcular_previsto_com_fallback_despesa, revisao_vigente_no_mes
 from dropbox_io import baixar_json, salvar_json
-from forecast_oportunidades import carregar_forecast_oportunidades
 
 CENARIO_FORECAST = "Otimista"
 IMPOSTO_FORECAST_PCT = 0.10
@@ -45,16 +44,16 @@ IMPOSTO_FORECAST_PCT = 0.10
 # Fontes possíveis pra Receita Bruta/Margem Bruta dos meses de Forecast —
 # mesmo seletor ("Fonte da Receita Bruta/Margem Bruta...") já existente no
 # DASH_DIRETORIA. "Forecast" = preenchimento manual salvo (comportamento de
-# sempre, linha a linha, ver dados_forecast_salvo). "Forecast de
-# Oportunidades" = cenário alternativo e estático, sincronizado à parte
-# (ver forecast_oportunidades.py) — pedido do usuário, 2026-11-18. "Forecast
-# Meta LAIR" = conta de chegada pro Lucro Bruto/EBITDA do ANO (ver
+# sempre, linha a linha, ver dados_forecast_salvo). "Forecast Meta LAIR" =
+# conta de chegada pro Lucro Bruto/EBITDA do ANO (ver
 # META_LAIR_LUCRO_BRUTO_ANO/META_LAIR_EBITDA_ANO) — pedido do usuário,
-# 2026-12-17, substituindo o antigo "Forecast com Desmob".
+# 2026-12-17, substituindo o antigo "Forecast com Desmob". ("Forecast de
+# Oportunidades" existiu aqui entre 2026-11-18 e 2026-12-17 — removido do
+# relatório a pedido do usuário; o cenário estático continua existindo só
+# no DASH_DIRETORIA.)
 FONTE_FORECAST_PADRAO = "Forecast"
-FONTE_FORECAST_OPORTUNIDADES = "Forecast de Oportunidades"
 FONTE_FORECAST_META_LAIR = "Forecast Meta LAIR"
-FONTES_FORECAST = [FONTE_FORECAST_PADRAO, FONTE_FORECAST_OPORTUNIDADES, FONTE_FORECAST_META_LAIR]
+FONTES_FORECAST = [FONTE_FORECAST_PADRAO, FONTE_FORECAST_META_LAIR]
 
 # "Forecast Meta LAIR" — conta de chegada pura (substitui o antigo "Forecast
 # com Desmob", pedido do usuário, 2026-12-17): não zera mais nenhum Complexo
@@ -331,11 +330,7 @@ def fechar_dre_ano(
     `fonte_forecast` escolhe de onde vem a Receita Bruta/Margem Bruta dos
     meses de Forecast: FONTE_FORECAST_PADRAO ("Forecast") soma
     `receita_por_linha_mes`/`lucro_por_linha_mes` linha a linha (o
-    preenchimento manual salvo); FONTE_FORECAST_OPORTUNIDADES ("Forecast de
-    Oportunidades") usa o total mensal estático de
-    forecast_oportunidades.carregar_forecast_oportunidades() — mês sem
-    linha nessa fonte (arquivo ainda não sincronizado) fecha com Receita/
-    Margem Bruta zeradas, nunca quebra; FONTE_FORECAST_META_LAIR ("Forecast
+    preenchimento manual salvo); FONTE_FORECAST_META_LAIR ("Forecast
     Meta LAIR") soma as mesmas linhas do preenchimento manual, mas
     recalcula o Lucro Bruto/Custo e a Despesa Administrativa de SÓ
     Dezembro pra fechar o ano exatamente em META_LAIR_LUCRO_BRUTO_ANO/
@@ -355,35 +350,23 @@ def fechar_dre_ano(
         dre_por_mes[mes] = calcular_dre(df_real[df_real["Mes"] == mes])
     acumulado_lair = sum(dre_por_mes[mes]["lair"] for mes in meses_realizado)
 
-    campos_receita_margem = ["receita_bruta", "imposto", "receita_liquida", "custo", "margem_bruta"]
-    oportunidades_por_mes = None
-    if fonte_forecast == FONTE_FORECAST_OPORTUNIDADES:
-        oportunidades_por_mes = carregar_forecast_oportunidades().set_index("Mes")
-
     for mes in meses_fc:
-        if oportunidades_por_mes is not None:
-            if mes in oportunidades_por_mes.index:
-                linha_op = oportunidades_por_mes.loc[mes]
-                dre_mes = {campo: float(linha_op[campo]) for campo in campos_receita_margem}
-            else:
-                dre_mes = dict.fromkeys(campos_receita_margem, 0.0)
-        else:
-            chave_mes = mes.strftime("%Y-%m")
-            linhas_receita_lucro = [
-                (receita_bruta, lucro_por_linha_mes[chave_mes].get(chave) or 0.0, imposto_pct_linha(nomes_linha.get(chave)))
-                for chave, receita_bruta in receita_por_linha_mes[chave_mes].items()
-            ]
-            dre_mes = calcular_dre_forecast_mes(linhas_receita_lucro)
-            if fonte_forecast == FONTE_FORECAST_META_LAIR and mes.month == 12:
-                # Conta de chegada: pluga o Lucro Bruto de Dezembro (Custo
-                # recalculado junto, pra manter Custo = Margem Bruta -
-                # Receita Líquida) pra fechar o ANO (tudo que já está em
-                # dre_por_mes — Realizado + Forecast de meses anteriores,
-                # se houver — mais este Dezembro) exatamente em
-                # META_LAIR_LUCRO_BRUTO_ANO.
-                acumulado_margem_bruta = sum(d["margem_bruta"] for d in dre_por_mes.values())
-                dre_mes["margem_bruta"] = META_LAIR_LUCRO_BRUTO_ANO - acumulado_margem_bruta
-                dre_mes["custo"] = dre_mes["margem_bruta"] - dre_mes["receita_liquida"]
+        chave_mes = mes.strftime("%Y-%m")
+        linhas_receita_lucro = [
+            (receita_bruta, lucro_por_linha_mes[chave_mes].get(chave) or 0.0, imposto_pct_linha(nomes_linha.get(chave)))
+            for chave, receita_bruta in receita_por_linha_mes[chave_mes].items()
+        ]
+        dre_mes = calcular_dre_forecast_mes(linhas_receita_lucro)
+        if fonte_forecast == FONTE_FORECAST_META_LAIR and mes.month == 12:
+            # Conta de chegada: pluga o Lucro Bruto de Dezembro (Custo
+            # recalculado junto, pra manter Custo = Margem Bruta -
+            # Receita Líquida) pra fechar o ANO (tudo que já está em
+            # dre_por_mes — Realizado + Forecast de meses anteriores,
+            # se houver — mais este Dezembro) exatamente em
+            # META_LAIR_LUCRO_BRUTO_ANO.
+            acumulado_margem_bruta = sum(d["margem_bruta"] for d in dre_por_mes.values())
+            dre_mes["margem_bruta"] = META_LAIR_LUCRO_BRUTO_ANO - acumulado_margem_bruta
+            dre_mes["custo"] = dre_mes["margem_bruta"] - dre_mes["receita_liquida"]
         despesa = despesa_dre_mes(df_previsto, df_refinado, df_real_despesa, revisao_atual, mes)
         dre_mes["despesa_adm"] = despesa["despesa_adm"]
         if fonte_forecast == FONTE_FORECAST_META_LAIR and mes.month == 12:
@@ -396,7 +379,7 @@ def fechar_dre_ano(
         dre_mes["despesa_financeira"] = despesa["despesa_financeira"]
         dre_mes["lair"] = dre_mes["ebitda"] + despesa["despesa_financeira"]
         # Imposto de Renda = 34% do LAIR DESTE mês (o de cima, já com a
-        # Receita/Margem Bruta do Forecast/Oportunidades — não o LAIR interno
+        # Receita/Margem Bruta do Forecast — não o LAIR interno
         # da cascata da Revisão usado em despesa_dre_mes, que é outro número:
         # aquela cascata espelha o Realizado e aplica o Orçado da Revisão,
         # sem nenhuma ligação com a Receita preenchida aqui). Só incide
