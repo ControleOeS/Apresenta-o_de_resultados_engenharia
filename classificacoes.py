@@ -6,6 +6,8 @@ vez de "por computador". Chave sempre o código do Centro de Custo (estável
 entre Realizado e Previsto) — o nome descritivo só é guardado junto para
 exibição/busca."""
 
+import re
+
 import streamlit as st
 
 from config import DROPBOX_CATEGORIAS, DROPBOX_CLASSIFICACOES
@@ -88,6 +90,24 @@ CLASSIFICACOES_FIXAS: dict[str, dict[str, str]] = {
     "DESMOBILIZADO": {"nome": "CMOC", "categoria": "Backlog Inativo"},
 }
 
+# Centro de Custo "novo" da Superus: código SIN/REG (já normalizado, prefixo
+# numérico sempre 01 — ver normalizar_codigo_cc acima) cujo sufixo do
+# projeto começa em "26" (ano de abertura) é sempre "Backlog Novo",
+# independente do que estiver salvo manualmente — pedido do usuário,
+# 2026-12-17: redefine de uma vez a classificação desses itens (estavam
+# espalhados entre Backlog Ativo/Inativo/Funil de Vendas/Capex) e cobre
+# sozinho qualquer código novo (SIN/REGxx.26xxx) que ainda for aparecer, sem
+# precisar reclassificar manualmente a cada projeto novo do ano. Por isso
+# não aparece como editável na página "Classificar Centros de Custo" (ver
+# uso de eh_cc_novo_superus lá) nem pode ser sobrescrito pela classificação
+# manual salva.
+_RE_CC_NOVO_SUPERUS = re.compile(r"^(SIN|REG)\d{2}\.26")
+CATEGORIA_CC_NOVO_SUPERUS = "Backlog Novo"
+
+
+def eh_cc_novo_superus(codigo) -> bool:
+    return isinstance(codigo, str) and bool(_RE_CC_NOVO_SUPERUS.match(normalizar_codigo_cc(codigo)))
+
 
 @st.cache_data(show_spinner=False, ttl=_TTL_CLASSIFICACOES)
 def carregar_classificacoes() -> dict[str, dict[str, str]]:
@@ -99,6 +119,10 @@ def carregar_classificacoes() -> dict[str, dict[str, str]]:
     bruto = baixar_json(DROPBOX_CLASSIFICACOES, {})
     mapa = {normalizar_codigo_cc(codigo): info for codigo, info in bruto.items()}
     mapa.update(CLASSIFICACOES_FIXAS)
+    mapa = {
+        codigo: {**info, "categoria": CATEGORIA_CC_NOVO_SUPERUS} if eh_cc_novo_superus(codigo) else info
+        for codigo, info in mapa.items()
+    }
     return mapa
 
 

@@ -14,6 +14,7 @@ from classificacoes import (
     adicionar_categoria,
     carregar_categorias,
     carregar_classificacoes,
+    eh_cc_novo_superus,
     remover_categoria,
     salvar_classificacoes,
 )
@@ -119,8 +120,10 @@ def render(coligadas: list[int], nome_empresa: str) -> None:
         .reset_index(drop=True)
     )
     # Classificações fixas (ex: AJUSTE -> Backlog Ativo) não aparecem aqui — não
-    # dá pra editar o que é fixo (ver classificacoes.CLASSIFICACOES_FIXAS).
-    todos = todos[~todos["codigo"].isin(CLASSIFICACOES_FIXAS.keys())]
+    # dá pra editar o que é fixo (ver classificacoes.CLASSIFICACOES_FIXAS). Os
+    # Centro de Custo novos da Superus (SIN/REGxx.26xxx) também não — sempre
+    # viram "Backlog Novo" automaticamente (ver classificacoes.eh_cc_novo_superus).
+    todos = todos[~(todos["codigo"].isin(CLASSIFICACOES_FIXAS.keys()) | todos["codigo"].map(eh_cc_novo_superus))]
 
     busca = st.text_input("🔎 Buscar Centro de Custo (nome ou código)", "", key=f"busca_cc_{nome_empresa}")
     if busca:

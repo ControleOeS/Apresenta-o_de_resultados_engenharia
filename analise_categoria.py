@@ -6,7 +6,13 @@ Centros de Custo" — ver classificacoes.py."""
 import pandas as pd
 import streamlit as st
 
-from classificacoes import CLASSIFICACOES_FIXAS, carregar_categorias, carregar_classificacoes
+from classificacoes import (
+    CATEGORIA_CC_NOVO_SUPERUS,
+    CLASSIFICACOES_FIXAS,
+    carregar_categorias,
+    carregar_classificacoes,
+    eh_cc_novo_superus,
+)
 
 # TTL curto (não permanente) nas funções de categoria/CC abaixo — elas
 # dependem de carregar_classificacoes(), que não tem cache próprio de
@@ -75,12 +81,23 @@ def _mapa_categoria_por_codigo() -> dict[str, str]:
     return {codigo: info["categoria"] for codigo, info in classificacoes.items() if info.get("categoria")}
 
 
+def _resolver_categoria(serie_codigo: pd.Series, mapa: dict[str, str]) -> pd.Series:
+    """Categoria por código: usa a classificação manual (mapa), cai pra "Não
+    classificado" se não tiver, e por cima disso sempre força "Backlog Novo"
+    pros Centro de Custo novos da Superus (SIN/REGxx.26xxx — ver
+    eh_cc_novo_superus em classificacoes.py), mesmo que ainda nem tenham
+    aparecido na classificação salva (código totalmente novo)."""
+    codigos = serie_codigo.astype(str)
+    categoria = codigos.map(mapa).fillna(NAO_CLASSIFICADO)
+    return categoria.mask(codigos.map(eh_cc_novo_superus), CATEGORIA_CC_NOVO_SUPERUS)
+
+
 def _agrupar(df: pd.DataFrame, coluna_cc: str) -> pd.Series:
     mapa = _mapa_categoria_por_codigo()
     if df.empty:
         return pd.Series(dtype=float)
     sub = df.copy()
-    sub["Categoria"] = sub[coluna_cc].astype(str).map(mapa).fillna(NAO_CLASSIFICADO)
+    sub["Categoria"] = _resolver_categoria(sub[coluna_cc], mapa)
     return sub.groupby("Categoria")["Valor"].sum()
 
 
@@ -93,7 +110,7 @@ def _agrupar_serie(serie_cc: pd.Series) -> pd.Series:
         return pd.Series(dtype=float)
     df = serie_cc.rename("Valor").reset_index()
     df.columns = ["Codigo", "Valor"]
-    df["Categoria"] = df["Codigo"].astype(str).map(mapa).fillna(NAO_CLASSIFICADO)
+    df["Categoria"] = _resolver_categoria(df["Codigo"], mapa)
     return df.groupby("Categoria")["Valor"].sum()
 
 
@@ -293,7 +310,7 @@ def _detalhar(df: pd.DataFrame, coluna_codigo: str, coluna_nome: str) -> pd.Data
     sub[coluna_nome] = sub[coluna_nome].fillna("(sem nome)")
     agrupado = sub.groupby([coluna_codigo, coluna_nome], dropna=False)["Valor"].sum().reset_index()
     agrupado.columns = ["Codigo", "Centro de Custo", "Valor"]
-    agrupado["Categoria"] = agrupado["Codigo"].map(mapa).fillna(NAO_CLASSIFICADO)
+    agrupado["Categoria"] = _resolver_categoria(agrupado["Codigo"], mapa)
     return agrupado[["Categoria", "Codigo", "Centro de Custo", "Valor"]]
 
 
@@ -357,7 +374,7 @@ def _detalhar_serie(serie_cc: pd.Series, tabela_dimensao: pd.DataFrame) -> pd.Da
     df = serie_cc.rename("Valor").reset_index()
     df.columns = ["Codigo", "Valor"]
     df["Codigo"] = df["Codigo"].astype(str)
-    df["Categoria"] = df["Codigo"].map(mapa_categoria).fillna(NAO_CLASSIFICADO)
+    df["Categoria"] = _resolver_categoria(df["Codigo"], mapa_categoria)
     df["Centro de Custo"] = df["Codigo"].map(mapa_nome).fillna(df["Codigo"])
     return df[["Categoria", "Codigo", "Centro de Custo", "Valor"]]
 
