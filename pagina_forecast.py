@@ -23,14 +23,15 @@ from estilo import VERDE_ESCURO, VERMELHO, render_tabela_com_faixa
 from formatting import format_brl_md, format_pct_av, format_pp
 from forecast import (
     CLASSIFICACAO_FUNIL_VENDAS,
-    FONTE_FORECAST_DESMOB,
+    FONTE_FORECAST_META_LAIR,
     FONTE_FORECAST_OPORTUNIDADES,
     FONTE_FORECAST_PADRAO,
     FONTES_FORECAST,
     LINHAS_RECEITA_SEED,
+    META_LAIR_EBITDA_ANO,
+    META_LAIR_LUCRO_BRUTO_ANO,
     carregar_forecast,
     chave_linha,
-    chaves_desmob,
     fechar_dre_ano,
     fechar_linha,
     gerar_excel_export,
@@ -323,14 +324,15 @@ def render() -> None:
             "abaixo enquanto essa opção estiver selecionada. Despesa Administrativa/Financeira "
             "continuam vindo da Revisão \"em vigor\", igual ao Forecast normal."
         )
-    elif fonte_forecast == FONTE_FORECAST_DESMOB:
+    elif fonte_forecast == FONTE_FORECAST_META_LAIR:
         st.caption(
-            "Forecast com Desmob = a Receita Bruta Mensal/Lucro Bruto editados acima, mas "
-            "**considerando a desmobilização da Vale Integridade e da Vale Soldadores Itabira** — "
-            "Receita Bruta/Lucro Bruto desses dois Complexos entram zerados na DRE abaixo (o "
-            "preenchimento deles acima continua salvo normalmente), mais R$1,6 milhão de Custo de "
-            "desmobilização lançado em Dezembro (sem Receita associada). Despesa Administrativa/"
-            "Financeira continuam vindo da Revisão \"em vigor\", igual ao Forecast normal."
+            f"Forecast Meta LAIR = **conta de chegada**: o Lucro Bruto e a Despesa Administrativa de "
+            f"Dezembro (único mês recalculado) são plugados pra fazer o ANO (Realizado + Forecast) "
+            f"fechar exatamente em {format_brl_md(META_LAIR_LUCRO_BRUTO_ANO)} de Lucro Bruto e "
+            f"{format_brl_md(META_LAIR_EBITDA_ANO)} de EBITDA — a Receita Bruta Mensal editada acima "
+            f"continua salva e exibida normalmente, só o Custo/Lucro Bruto de Dezembro é recalculado "
+            f"pra fechar a meta. Despesa Financeira continua vindo da Revisão \"em vigor\", igual ao "
+            f"Forecast normal."
         )
 
     # ------------------------------------------------------------------
@@ -364,18 +366,16 @@ def render() -> None:
             valor = linha.get(_rotulo_mes(mes))
             lucro_por_linha_mes[_chave_mes(mes)][chave] = None if pd.isna(valor) else float(valor)
 
-    # "Forecast com Desmob" também usa o preenchimento manual (só exclui os
-    # Complexos desmobilizados) — essas linhas não precisam de Lucro Bruto
-    # preenchido nesse cenário, já que não entram na DRE de qualquer forma.
-    linhas_desmob = chaves_desmob(nomes_linha) if fonte_forecast == FONTE_FORECAST_DESMOB else set()
-
     erros = []
     for mes in meses_fc:
         chave_mes = _chave_mes(mes)
-        receita_validar = {chave: valor for chave, valor in receita_por_linha_mes[chave_mes].items() if chave not in linhas_desmob}
-        erros += validar_lucro_bruto(receita_validar, lucro_por_linha_mes[chave_mes], nomes_linha, _rotulo_mes(mes))
+        erros += validar_lucro_bruto(receita_por_linha_mes[chave_mes], lucro_por_linha_mes[chave_mes], nomes_linha, _rotulo_mes(mes))
 
-    if erros and fonte_forecast != FONTE_FORECAST_OPORTUNIDADES:
+    # "Forecast Meta LAIR" não depende do Lucro Bruto preenchido acima pra
+    # fechar a DRE (Dezembro é recalculado pela conta de chegada — ver
+    # fechar_dre_ano) — mesma lógica que já isentava "Forecast de
+    # Oportunidades".
+    if erros and fonte_forecast not in (FONTE_FORECAST_OPORTUNIDADES, FONTE_FORECAST_META_LAIR):
         st.error("⚠️ A DRE só aparece depois que o Lucro Bruto estiver certo:\n\n" + "\n".join(f"- {e}" for e in erros))
         return
 
@@ -515,10 +515,10 @@ def render() -> None:
 
     _fonte_forecast_legenda = {
         FONTE_FORECAST_OPORTUNIDADES: "Forecast de Oportunidades (cenário estático à parte)",
-        FONTE_FORECAST_DESMOB: (
-            "Forecast com Desmob (Receita Bruta Mensal/Lucro Bruto editados acima, considerando a "
-            "desmobilização da Vale Integridade e da Vale Soldadores Itabira, com R$1,6 milhão de "
-            "Custo de desmobilização em Dezembro)"
+        FONTE_FORECAST_META_LAIR: (
+            f"Forecast Meta LAIR (conta de chegada: Lucro Bruto/Despesa Administrativa de Dezembro "
+            f"recalculados pra fechar o ano em {format_brl_md(META_LAIR_LUCRO_BRUTO_ANO)} de Lucro "
+            f"Bruto e {format_brl_md(META_LAIR_EBITDA_ANO)} de EBITDA)"
         ),
     }.get(fonte_forecast, "Forecast (Receita Bruta Mensal/Lucro Bruto editados acima)")
     st.caption(

@@ -48,27 +48,27 @@ IMPOSTO_FORECAST_PCT = 0.10
 # sempre, linha a linha, ver dados_forecast_salvo). "Forecast de
 # Oportunidades" = cenário alternativo e estático, sincronizado à parte
 # (ver forecast_oportunidades.py) — pedido do usuário, 2026-11-18. "Forecast
-# com Desmob" = o próprio preenchimento manual, mas sem a Receita/Lucro
-# Bruto dos Complexos desmobilizados (ver COMPLEXOS_DESMOB) e com o Custo
-# de desmobilização lançado em Dezembro (ver CUSTO_DESMOB_DEZEMBRO) —
-# pedido do usuário, 2026-11-19.
+# Meta LAIR" = conta de chegada pro Lucro Bruto/EBITDA do ANO (ver
+# META_LAIR_LUCRO_BRUTO_ANO/META_LAIR_EBITDA_ANO) — pedido do usuário,
+# 2026-12-17, substituindo o antigo "Forecast com Desmob".
 FONTE_FORECAST_PADRAO = "Forecast"
 FONTE_FORECAST_OPORTUNIDADES = "Forecast de Oportunidades"
-FONTE_FORECAST_DESMOB = "Forecast com Desmob"
-FONTES_FORECAST = [FONTE_FORECAST_PADRAO, FONTE_FORECAST_OPORTUNIDADES, FONTE_FORECAST_DESMOB]
+FONTE_FORECAST_META_LAIR = "Forecast Meta LAIR"
+FONTES_FORECAST = [FONTE_FORECAST_PADRAO, FONTE_FORECAST_OPORTUNIDADES, FONTE_FORECAST_META_LAIR]
 
-# Complexos que saem do "Forecast com Desmob" (Receita/Lucro Bruto zerados
-# nos meses de Forecast) — pedido do usuário, 2026-11-19: Vale Integridade
-# (SIN01.26013) e Vale Soldadores Itabira (SIN01.25027), ambos em
-# desmobilização. Identificados pelo nome do Complexo na Receita Bruta
-# Mensal (esse Forecast manual não usa código de Centro de Custo — ver
-# chave_linha), não pelo código SIN01 em si.
-COMPLEXOS_DESMOB = ("vale integridade", "vale soldadores itabira")
-
-# Custo de desmobilização lançado em Dezembro no "Forecast com Desmob", sem
-# Receita associada (reduz Custo/Margem Bruta do mês) — pedido do usuário,
-# 2026-11-19.
-CUSTO_DESMOB_DEZEMBRO = 1_600_000.0
+# "Forecast Meta LAIR" — conta de chegada pura (substitui o antigo "Forecast
+# com Desmob", pedido do usuário, 2026-12-17): não zera mais nenhum Complexo
+# específico. Pluga o Lucro Bruto (Custo/Margem Bruta) e a Despesa
+# Administrativa de SÓ Dezembro (nunca outro mês de Forecast, mesmo que mais
+# de um esteja aberto) pra fazer o ANO FECHADO (Realizado Jan-Nov + esse
+# Dezembro) bater exatamente nessas duas metas — ver uso em fechar_dre_ano.
+# Receita Bruta/Imposto/Receita Líquida de Dezembro continuam vindo do
+# preenchimento manual de sempre (não influenciam Lucro Bruto/EBITDA depois
+# de já fechados); Despesa Financeira/Imposto de Renda/LAIR seguem vindo da
+# própria DRE, como sempre — só o Lucro Bruto e a Despesa Administrativa
+# são recalculados pra fechar a meta.
+META_LAIR_LUCRO_BRUTO_ANO = 52_032_527.0
+META_LAIR_EBITDA_ANO = 30_123_097.0
 
 # Margem Bruta % padrão pra pré-preencher o Lucro Bruto de uma linha
 # quando ainda não foi salvo nada pra ela — editável livremente depois,
@@ -88,21 +88,6 @@ def imposto_pct_linha(complexo: str) -> float:
         return 0.0
     return IMPOSTO_FORECAST_PCT
 
-
-def _complexo_desmobilizado(complexo: str) -> bool:
-    """True se esse Complexo está na lista de desmobilização do "Forecast
-    com Desmob" (ver COMPLEXOS_DESMOB)."""
-    complexo_lower = (complexo or "").lower()
-    return any(termo in complexo_lower for termo in COMPLEXOS_DESMOB)
-
-
-def chaves_desmob(nomes_linha: dict[str, str]) -> set[str]:
-    """Chaves (chave_linha) dos Complexos desmobilizados no "Forecast com
-    Desmob" — usada tanto pra zerar a Receita/Lucro Bruto dessas linhas no
-    fechamento da DRE (fechar_dre_ano) quanto pra não exigir Lucro Bruto
-    preenchido nelas na validação (validar_lucro_bruto), já que não entram
-    nesse cenário de qualquer forma."""
-    return {chave for chave, complexo in nomes_linha.items() if _complexo_desmobilizado(complexo)}
 
 # Linhas da Receita Bruta Mensal, transcritas direto da página 7 da
 # apresentação de referência (jan-dez/26, Cenário Otimista) — mesma
@@ -350,11 +335,11 @@ def fechar_dre_ano(
     Oportunidades") usa o total mensal estático de
     forecast_oportunidades.carregar_forecast_oportunidades() — mês sem
     linha nessa fonte (arquivo ainda não sincronizado) fecha com Receita/
-    Margem Bruta zeradas, nunca quebra; FONTE_FORECAST_DESMOB ("Forecast
-    com Desmob") soma as mesmas linhas do preenchimento manual, mas exclui
-    as dos Complexos em COMPLEXOS_DESMOB (Receita/Lucro Bruto zerados pra
-    elas) e desconta CUSTO_DESMOB_DEZEMBRO do Custo/Margem Bruta de
-    Dezembro.
+    Margem Bruta zeradas, nunca quebra; FONTE_FORECAST_META_LAIR ("Forecast
+    Meta LAIR") soma as mesmas linhas do preenchimento manual, mas
+    recalcula o Lucro Bruto/Custo e a Despesa Administrativa de SÓ
+    Dezembro pra fechar o ano exatamente em META_LAIR_LUCRO_BRUTO_ANO/
+    META_LAIR_EBITDA_ANO (conta de chegada — ver constantes).
 
     `df_real` fecha os meses de Realizado (pode vir filtrado por Centro de
     Custo — ver filtro da página principal, app.py); `df_real_despesa`
@@ -374,7 +359,6 @@ def fechar_dre_ano(
     oportunidades_por_mes = None
     if fonte_forecast == FONTE_FORECAST_OPORTUNIDADES:
         oportunidades_por_mes = carregar_forecast_oportunidades().set_index("Mes")
-    linhas_desmob = chaves_desmob(nomes_linha) if fonte_forecast == FONTE_FORECAST_DESMOB else set()
 
     for mes in meses_fc:
         if oportunidades_por_mes is not None:
@@ -388,15 +372,27 @@ def fechar_dre_ano(
             linhas_receita_lucro = [
                 (receita_bruta, lucro_por_linha_mes[chave_mes].get(chave) or 0.0, imposto_pct_linha(nomes_linha.get(chave)))
                 for chave, receita_bruta in receita_por_linha_mes[chave_mes].items()
-                if chave not in linhas_desmob
             ]
             dre_mes = calcular_dre_forecast_mes(linhas_receita_lucro)
-            if fonte_forecast == FONTE_FORECAST_DESMOB and mes.month == 12:
-                dre_mes["custo"] -= CUSTO_DESMOB_DEZEMBRO
-                dre_mes["margem_bruta"] -= CUSTO_DESMOB_DEZEMBRO
+            if fonte_forecast == FONTE_FORECAST_META_LAIR and mes.month == 12:
+                # Conta de chegada: pluga o Lucro Bruto de Dezembro (Custo
+                # recalculado junto, pra manter Custo = Margem Bruta -
+                # Receita Líquida) pra fechar o ANO (tudo que já está em
+                # dre_por_mes — Realizado + Forecast de meses anteriores,
+                # se houver — mais este Dezembro) exatamente em
+                # META_LAIR_LUCRO_BRUTO_ANO.
+                acumulado_margem_bruta = sum(d["margem_bruta"] for d in dre_por_mes.values())
+                dre_mes["margem_bruta"] = META_LAIR_LUCRO_BRUTO_ANO - acumulado_margem_bruta
+                dre_mes["custo"] = dre_mes["margem_bruta"] - dre_mes["receita_liquida"]
         despesa = despesa_dre_mes(df_previsto, df_refinado, df_real_despesa, revisao_atual, mes)
         dre_mes["despesa_adm"] = despesa["despesa_adm"]
-        dre_mes["ebitda"] = dre_mes["margem_bruta"] + despesa["despesa_adm"]
+        if fonte_forecast == FONTE_FORECAST_META_LAIR and mes.month == 12:
+            # Mesma conta de chegada, agora pra EBITDA: pluga a Despesa
+            # Administrativa de Dezembro (no lugar da que viria da
+            # Revisão) pra fechar o ano exatamente em META_LAIR_EBITDA_ANO.
+            acumulado_ebitda = sum(d["ebitda"] for d in dre_por_mes.values())
+            dre_mes["despesa_adm"] = (META_LAIR_EBITDA_ANO - acumulado_ebitda) - dre_mes["margem_bruta"]
+        dre_mes["ebitda"] = dre_mes["margem_bruta"] + dre_mes["despesa_adm"]
         dre_mes["despesa_financeira"] = despesa["despesa_financeira"]
         dre_mes["lair"] = dre_mes["ebitda"] + despesa["despesa_financeira"]
         # Imposto de Renda = 34% do LAIR DESTE mês (o de cima, já com a
