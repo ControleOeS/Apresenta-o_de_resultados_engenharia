@@ -568,6 +568,12 @@ def render() -> None:
             fig.update_yaxes(
                 tickvals=y_ticks,
                 ticktext=_ticktext_compacta(y_ticks),
+                # Sem isso o Plotly autorange a partir só dos dados (não dos
+                # ticks "bonitos" acima), que fica mais apertado em cima do que
+                # o último tick arredondado — a curva aparecia passando por
+                # cima da linha de grade superior em vez de ficar sempre
+                # abaixo dela (pedido do usuário, 2026-12-17).
+                range=[y_ticks[0], y_ticks[-1]],
                 zeroline=True, zerolinewidth=2, zerolinecolor="#CCCCCC",
             )
         else:
