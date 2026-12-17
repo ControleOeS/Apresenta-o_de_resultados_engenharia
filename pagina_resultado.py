@@ -53,7 +53,7 @@ from forecast import (
     revisao_atual_forecast,
     validar_lucro_bruto,
 )
-from narrativa import gerar_analise
+from narrativa import gerar_analise, render_ofensores_promotores, top_ofensores_e_promotores
 from analise_complexos import MESES_NOVO_MOBILIZADO, construir_analise_complexos
 from graficos_complexos import grafico_pizza_duas_fatias, grafico_pizza_status
 from analise_categoria import (
@@ -1199,6 +1199,104 @@ def render() -> None:
             despesa_real_mes_cat, despesa_orc_mes_cat, despesa_real_acum_cat, despesa_orc_acum_cat,
             despesa_detalhe_real_mes, despesa_detalhe_orc_mes, despesa_detalhe_real_acum, despesa_detalhe_orc_acum,
         )
+
+    # ------------------------------------------------------------------
+    # Ofensores e Promotores do Resultado — Top 5 Categorias que mais
+    # ajudaram/atrapalharam (Real - Orçado) o resultado da DRE escolhido
+    # pelo usuário, somando todas as linhas da DRE que compõem esse
+    # resultado (mesma lógica de "Lucro Bruto por Categoria" acima —
+    # Receita Bruta + Imposto + Custo —, generalizada até Lucro Líquido).
+    # Despesa Financeira/Imposto de Renda não têm quebra por Categoria (são
+    # um número só da Revisão, não por Centro de Custo) — entram como uma
+    # linha própria no ranking, não por Categoria, só quando LAIR/Lucro
+    # Líquido é escolhido. Pedido do usuário, 2026-12-17.
+    # ------------------------------------------------------------------
+    st.subheader("Ofensores e Promotores do Resultado")
+    st.caption(
+        "Top 5 Categorias (ou linhas, pra Despesa Financeira/Imposto de Renda) que mais ajudaram "
+        "(promotores) e mais atrapalharam (ofensores) o resultado escolhido, pela diferença "
+        "Realizado - Orçado (Revisão/Cenário selecionados acima) — só entram Categorias com Orçado "
+        "disponível e <> 0 (sem isso não dá pra calcular o desvio)."
+    )
+    resultado_sel = st.selectbox(
+        "Resultado",
+        ["Receita Bruta", "Lucro Bruto", "EBITDA", "LAIR", "Lucro Líquido"],
+        index=2,
+        key="resultado_ofensores_promotores",
+    )
+
+    despesa_adm_real_mes_cat = despesa_por_categoria_realizado(df_real_filtrado, mes_ref, mes_ref)
+    despesa_adm_real_acum_cat = despesa_por_categoria_realizado(df_real_filtrado, mes_ini_ano, mes_ref)
+    despesa_adm_orc_mes_cat = despesa_por_categoria_previsto(df_previsto, df_real, revisao_sel, cenario_sel, mes_ref, mes_ref)
+    despesa_adm_orc_acum_cat = despesa_por_categoria_previsto(df_previsto, df_real, revisao_sel, cenario_sel, mes_ini_ano, mes_ref)
+
+    def _serie_resultado(nome_resultado: str, periodo: str) -> tuple[pd.Series, pd.Series | None]:
+        """Monta a série Real e Orçado por Categoria/linha pro resultado
+        escolhido, somando as linhas da DRE na ordem em que elas compõem
+        esse resultado. `periodo`: "mes" ou "acum"."""
+        if periodo == "mes":
+            real, orc = receita_real_mes_cat.copy(), receita_orc_mes_cat
+            imposto_real, imposto_orc = imposto_real_mes_cat, imposto_orc_mes_cat
+            custo_real, custo_orc = custo_real_mes_cat, custo_orc_mes_cat
+            despesa_adm_real, despesa_adm_orc = despesa_adm_real_mes_cat, despesa_adm_orc_mes_cat
+            dre_real, dre_orc = dre_mes_real, dre_mes_orc
+        else:
+            real, orc = receita_real_acum_cat.copy(), receita_orc_acum_cat
+            imposto_real, imposto_orc = imposto_real_acum_cat, imposto_orc_acum_cat
+            custo_real, custo_orc = custo_real_acum_cat, custo_orc_acum_cat
+            despesa_adm_real, despesa_adm_orc = despesa_adm_real_acum_cat, despesa_adm_orc_acum_cat
+            dre_real, dre_orc = dre_acum_real, dre_acum_orc
+
+        if nome_resultado == "Receita Bruta":
+            return real, orc
+
+        real = real.add(imposto_real, fill_value=0.0).add(custo_real, fill_value=0.0)
+        orc = _soma_serie_opcional(_soma_serie_opcional(orc, imposto_orc), custo_orc)
+        if nome_resultado == "Lucro Bruto":
+            return real, orc
+
+        real = real.add(despesa_adm_real, fill_value=0.0)
+        orc = _soma_serie_opcional(orc, despesa_adm_orc)
+        if nome_resultado == "EBITDA":
+            return real, orc
+
+        # EBITDA -> LAIR passa por "Outros" (Nível 8 — não aparece como linha
+        # própria na tabela da DRE, mas entra no LAIR, ver calcular_dre em
+        # dados.py: lair = ebitda + outros + despesa_financeira) antes da
+        # Despesa Financeira — sem somar os dois, o total desta série não
+        # batia com o LAIR/Lucro Líquido de verdade da DRE (resíduo = "outros").
+        outros_orc = dre_orc.get("outros")
+        real = real.add(pd.Series({"Outros": dre_real["outros"]}), fill_value=0.0)
+        if orc is not None and outros_orc is not None:
+            orc = orc.add(pd.Series({"Outros": outros_orc}), fill_value=0.0)
+
+        despesa_fin_orc = dre_orc.get("despesa_financeira")
+        real = real.add(pd.Series({"Despesa Financeira": dre_real["despesa_financeira"]}), fill_value=0.0)
+        if orc is not None and despesa_fin_orc is not None:
+            orc = orc.add(pd.Series({"Despesa Financeira": despesa_fin_orc}), fill_value=0.0)
+        if nome_resultado == "LAIR":
+            return real, orc
+
+        imposto_renda_orc = dre_orc.get("imposto_renda")
+        real = real.add(pd.Series({"Imposto de Renda": dre_real["imposto_renda"]}), fill_value=0.0)
+        if orc is not None and imposto_renda_orc is not None:
+            orc = orc.add(pd.Series({"Imposto de Renda": imposto_renda_orc}), fill_value=0.0)
+        return real, orc
+
+
+    col_op_mes, col_op_acum = st.columns(2)
+    for col, periodo, titulo in [(col_op_mes, "mes", f"{nome_mes}/{ano}"), (col_op_acum, "acum", f"Acumulado {ano}")]:
+        serie_real_op, serie_orc_op = _serie_resultado(resultado_sel, periodo)
+        ofensores, promotores = top_ofensores_e_promotores(serie_real_op, serie_orc_op)
+        col.markdown(
+            render_caixa_narrativa(
+                f"{resultado_sel.upper()} — {titulo}",
+                render_ofensores_promotores(ofensores, promotores),
+            ),
+            unsafe_allow_html=True,
+        )
+        if serie_orc_op is None:
+            col.caption("⚠️ Orçado não disponível pra essa Revisão/Cenário nesse resultado — sem como calcular o desvio.")
 
     # ------------------------------------------------------------------
     # Análise de Complexos (páginas 10/11 da apresentação de referência) —

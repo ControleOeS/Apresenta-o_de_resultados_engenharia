@@ -68,6 +68,51 @@ def _top_variacoes(serie_real, serie_orc, n=N_OFENSORES):
     return linhas[:n]
 
 
+N_RESULTADO = 5
+
+
+def top_ofensores_e_promotores(
+    serie_real, serie_orc, n: int = N_RESULTADO, favoravel_se_maior: bool = True,
+) -> tuple[list, list]:
+    """Mesma base de _top_variacoes (delta Real-Orçado por Categoria/linha,
+    só onde o Orçado é <> 0 — sem isso não dá pra calcular desvio %), mas
+    separa ofensores de promotores ANTES de cortar em N cada, não depois —
+    ao contrário de _top_variacoes (usado em gerar_analise), que corta nos
+    N maiores |delta| gerais e só depois separa, podendo sobrar só um dos
+    dois lados. Usado pela seção "Ofensores e Promotores do Resultado", que
+    sempre quer até N de cada lado — pedido do usuário, 2026-12-17."""
+    if serie_orc is None:
+        return [], []
+    categorias = set(serie_real.index) | set(serie_orc.index)
+    linhas = []
+    for cat in categorias:
+        real = serie_real.get(cat, 0.0) or 0.0
+        orc = serie_orc.get(cat, 0.0) or 0.0
+        if not orc:
+            continue
+        delta = real - orc
+        linhas.append((cat, delta, delta / abs(orc)))
+    ofensores = sorted((t for t in linhas if (t[1] >= 0) != favoravel_se_maior), key=lambda t: -abs(t[1]))[:n]
+    promotores = sorted((t for t in linhas if (t[1] >= 0) == favoravel_se_maior), key=lambda t: -abs(t[1]))[:n]
+    return ofensores, promotores
+
+
+def render_ofensores_promotores(ofensores: list, promotores: list) -> str:
+    """Lista em texto (HTML simples, pra entrar numa render_caixa_narrativa)
+    dos ofensores/promotores já calculados (top_ofensores_e_promotores) —
+    cada item com Categoria/linha, desvio em R$ e % contra o Orçado."""
+
+    def _linha(cat, delta, pct):
+        return f"<li><b>{cat}</b>: {_fmt_brl_sinal(delta)} ({_fmt_pct_sinal(pct)})</li>"
+
+    def _bloco(titulo, itens):
+        if not itens:
+            return f"<b>{titulo}:</b> nenhum."
+        return f"<b>{titulo}:</b><ul style='margin:4px 0 0 0; padding-left:20px;'>" + "".join(_linha(*t) for t in itens) + "</ul>"
+
+    return _bloco("🔻 Ofensores", ofensores) + _bloco("🔺 Promotores", promotores)
+
+
 def gerar_analise(
     nome_metrica: str,
     periodo_label: str,
